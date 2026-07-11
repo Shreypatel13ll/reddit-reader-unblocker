@@ -14,6 +14,16 @@ E:\reddit unblocker\reddit-reader-unblocker.zip
 
 The ZIP has `manifest.json` at the root.
 
+## Listing Assets
+
+Use these local files in the Chrome Web Store listing:
+
+```text
+E:\reddit unblocker\icons\icon128.png
+E:\reddit unblocker\store-assets\screenshot-1280x800.png
+E:\reddit unblocker\store-assets\small-promo-440x280.png
+```
+
 ## Chrome Web Store
 
 Dashboard:
