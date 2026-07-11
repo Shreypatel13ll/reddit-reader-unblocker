@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Reddit Reader Unblocker</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="hero">
+        <div class="mark" aria-hidden="true">R</div>
+        <div>
+          <h1>Reddit Reader</h1>
+          <p id="tabStatus">Checking this tab...</p>
+        </div>
+        <span class="status" id="statusPill">ON</span>
+      </header>
+
+      <section class="panel">
+        <label class="switch-row">
+          <span>
+            <strong>Extension</strong>
+            <small>Run on Reddit pages</small>
+          </span>
+          <input type="checkbox" id="enabled" data-setting="enabled">
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+
+        <label class="switch-row">
+          <span>
+            <strong>Classic Reddit</strong>
+            <small>Open Reddit pages on old.reddit.com</small>
+          </span>
+          <input type="checkbox" id="forceOldReddit" data-setting="forceOldReddit">
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+
+        <label class="switch-row">
+          <span>
+            <strong>Clean reader</strong>
+            <small>Remove popups, blur layers, and scroll locks</small>
+          </span>
+          <input type="checkbox" id="cleanOverlays" data-setting="cleanOverlays">
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+
+        <label class="switch-row">
+          <span>
+            <strong>18+ preference</strong>
+            <small>Remember the adult-content choice in this browser</small>
+          </span>
+          <input type="checkbox" id="rememberAdultChoice" data-setting="rememberAdultChoice">
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+
+        <label class="switch-row">
+          <span>
+            <strong>Quiet promos</strong>
+            <small>Hide app/login promo interruptions</small>
+          </span>
+          <input type="checkbox" id="hidePromos" data-setting="hidePromos">
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+      </section>
+
+      <section class="actions">
+        <button type="button" id="cleanNow">
+          <span aria-hidden="true">↻</span>
+          Clean Tab
+        </button>
+        <button type="button" id="openOld">
+          <span aria-hidden="true">↗</span>
+          Old Reddit
+        </button>
+      </section>
+
+      <footer>
+        For adult users only. Public Reddit pages only.
+      </footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

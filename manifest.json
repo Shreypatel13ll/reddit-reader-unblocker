@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Reddit Reader Unblocker",
+  "version": "1.0.0",
+  "description": "Removes Reddit reading interruptions and can open Reddit pages with the classic old.reddit.com layout.",
+  "permissions": ["activeTab", "cookies", "storage"],
+  "host_permissions": ["*://reddit.com/*", "*://*.reddit.com/*"],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Reddit Reader Unblocker",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://reddit.com/*", "*://*.reddit.com/*"],
+      "js": ["src/content.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ]
+}
