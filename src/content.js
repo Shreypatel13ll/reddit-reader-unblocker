@@ -59,9 +59,27 @@ const PROMO_SELECTORS = [
   "xpromo-nsfw-blocking-container"
 ];
 
+const POST_BLUR_STYLES = `
+  :host([reason="nsfw"]) .inner.blurred:has(> slot[name="revealed"]) {
+    filter: none !important;
+    background: transparent !important;
+    pointer-events: auto !important;
+  }
+
+  :host([reason="nsfw"]) .outer:has(slot[name="revealed"]) :is(.overlay, .bg-scrim) {
+    display: none !important;
+  }
+
+  :host([reason="nsfw"][is-richtext-content]) .outer:has(slot[name="revealed"]) {
+    height: auto !important;
+  }
+`;
+
 let settings = { ...DEFAULT_SETTINGS };
 let observer = null;
 let styleElement = null;
+let postBlurStyles = null;
+let waitingForPostShadowRoots = false;
 let cleanupQueued = false;
 let lastUrl = location.href;
 
@@ -92,8 +110,9 @@ async function boot() {
     installBlockingStyles();
     queueCleanup();
     startObserver();
-    startUrlWatcher();
   }
+
+  startPageWatcher();
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "sync") {
@@ -210,11 +229,16 @@ function installBlockingStyles() {
     }
   `;
   document.documentElement.appendChild(styleElement);
+
+  postBlurStyles ??= new CSSStyleSheet();
+  postBlurStyles.replaceSync(POST_BLUR_STYLES);
 }
 
 function removeBlockingStyles() {
   styleElement?.remove();
   styleElement = null;
+  postBlurStyles?.replaceSync("");
+  waitingForPostShadowRoots = false;
 }
 
 function startObserver() {
@@ -224,6 +248,7 @@ function startObserver() {
 
   observer = new MutationObserver(queueCleanup);
   observer.observe(document.documentElement, {
+    attributeFilter: ["reason", "slot"],
     childList: true,
     subtree: true
   });
@@ -234,9 +259,17 @@ function stopObserver() {
   observer = null;
 }
 
-function startUrlWatcher() {
+function startPageWatcher() {
   window.setInterval(() => {
+    if (!settings.enabled) {
+      return;
+    }
+
     if (location.href === lastUrl) {
+      // Reddit can attach the shadow root without changing the document DOM.
+      if (waitingForPostShadowRoots) {
+        clearPostBlur();
+      }
       return;
     }
 
@@ -274,7 +307,22 @@ function runCleanup() {
   }
 
   cleanShadowPrompts();
+  clearPostBlur();
   unlockScrolling();
+}
+
+function clearPostBlur() {
+  // The document stylesheet cannot reach Reddit's shadow DOM.
+  waitingForPostShadowRoots = false;
+  const containers = document.querySelectorAll("shreddit-blurred-container[reason='nsfw']:has(> [slot='revealed'])");
+  for (const container of containers) {
+    const root = container.shadowRoot;
+    if (!root) {
+      waitingForPostShadowRoots = true;
+    } else if (!root.adoptedStyleSheets.includes(postBlurStyles)) {
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, postBlurStyles];
+    }
+  }
 }
 
 function removeNodes(selectors) {
