@@ -75,6 +75,11 @@ const POST_BLUR_STYLES = `
   }
 `;
 
+const BLUR_DIALOG_SELECTOR = [
+  ".dialog-open > .dialog-overlay-blur",
+  ".dialog-open > [part='overlay'][class*='blur']"
+].join(",");
+
 let settings = { ...DEFAULT_SETTINGS };
 let observer = null;
 let styleElement = null;
@@ -248,7 +253,7 @@ function startObserver() {
 
   observer = new MutationObserver(queueCleanup);
   observer.observe(document.documentElement, {
-    attributeFilter: ["reason", "slot"],
+    attributeFilter: ["reason", "slot", "open"],
     childList: true,
     subtree: true
   });
@@ -266,10 +271,18 @@ function startPageWatcher() {
     }
 
     if (location.href === lastUrl) {
+      if (!settings.cleanOverlays) {
+        return;
+      }
+
       // Reddit can attach the shadow root without changing the document DOM.
       if (waitingForPostShadowRoots) {
         clearPostBlur();
       }
+
+      // Dialogs open by toggling a class inside a shadow root, which the
+      // document MutationObserver cannot see.
+      removeBlurDialogs();
       return;
     }
 
@@ -350,12 +363,50 @@ function cleanShadowPrompts() {
     cleanXpromoContainer(container);
   }
 
-  for (const node of document.querySelectorAll("*")) {
-    if (!node.shadowRoot) {
-      continue;
+  forEachShadowRoot(document, (root) => {
+    if (removeBlurDialogHost(root)) {
+      return false;
     }
 
-    removeShadowBlockers(node.shadowRoot);
+    removeShadowBlockers(root);
+    return true;
+  });
+}
+
+function removeBlurDialogs() {
+  let removed = false;
+  forEachShadowRoot(document, (root) => {
+    if (removeBlurDialogHost(root)) {
+      removed = true;
+      return false;
+    }
+    return true;
+  });
+
+  if (removed) {
+    unlockScrolling();
+  }
+}
+
+// Reddit's blocking dialogs render `<div part="base" class="dialog dialog-open">`
+// with a blurred overlay inside a web component's shadow root, so the host has
+// to go: hiding the inner div would just be re-rendered by the component.
+function removeBlurDialogHost(root) {
+  if (!root.querySelector(BLUR_DIALOG_SELECTOR)) {
+    return false;
+  }
+
+  root.host.remove();
+  return true;
+}
+
+// Walks every shadow root, including ones nested inside other shadow roots.
+// The callback returns false to skip descending into a root it removed.
+function forEachShadowRoot(root, callback) {
+  for (const node of root.querySelectorAll("*")) {
+    if (node.shadowRoot && callback(node.shadowRoot) !== false) {
+      forEachShadowRoot(node.shadowRoot, callback);
+    }
   }
 }
 
