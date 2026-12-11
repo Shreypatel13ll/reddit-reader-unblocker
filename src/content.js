@@ -32,13 +32,14 @@ const REDIRECT_EXCLUDED_PATHS = [
 ];
 
 const REMOVE_SELECTORS = [
-  "div[style*='blur(4px)']",
-  "div[style*='filter: blur']",
   "#nsfw-qr-dialog",
   "#blocking-modal",
   "#configured-xpromo-blocking_xpromo_nsfw_blocking",
   "#configured-xpromo-blocking_xpromo_nsfw_blocking_desktop",
   "#configured-xpromo-blocking_xpromo_nsfw_blocking_desktop_cms",
+  "[id^='configured-xpromo-max_nsfw_blocking']",
+  "[dialog-id^='configured-xpromo-'][dialog-id*='nsfw_blocking']",
+  "rpl-dialog[dialog-id*='nsfw_blocking']",
   "#nsfw-desktop-auth-blocking-modal-overlay-element",
   "#nsfw-desktop-auth-blocking-modal-dialog",
   "#nsfw-desktop-auth-blocking-modal",
@@ -81,6 +82,12 @@ async function boot() {
     return;
   }
 
+  if (!document.documentElement) {
+    await new Promise((resolve) => {
+      document.addEventListener("DOMContentLoaded", resolve, { once: true });
+    });
+  }
+
   if (settings.cleanOverlays) {
     installBlockingStyles();
     queueCleanup();
@@ -103,13 +110,13 @@ async function boot() {
       return nextSettings;
     }, {});
 
-    if (!settings.enabled) {
-      stopObserver();
-      removeBlockingStyles();
+    if (settings.enabled && maybeRedirectToOldReddit()) {
       return;
     }
 
-    if (maybeRedirectToOldReddit()) {
+    if (!settings.enabled || !settings.cleanOverlays) {
+      stopObserver();
+      removeBlockingStyles();
       return;
     }
 
@@ -194,17 +201,9 @@ function installBlockingStyles() {
       position: static !important;
     }
 
-    #nsfw-qr-dialog,
-    #blocking-modal,
-    #configured-xpromo-blocking_xpromo_nsfw_blocking,
-    #configured-xpromo-blocking_xpromo_nsfw_blocking_desktop,
-    #configured-xpromo-blocking_xpromo_nsfw_blocking_desktop_cms,
-    #nsfw-desktop-auth-blocking-modal-overlay-element,
-    #nsfw-desktop-auth-blocking-modal-dialog,
-    #nsfw-desktop-auth-blocking-modal,
-    #configured-xpromo-unrated_block,
-    [data-testid="blocking-modal"],
-    [data-testid="nsfw-warning"] {
+    /* Reddit can leave an empty blur layer next to the modal. */
+    body > div:empty[style*='filter:' i][style*='blur(' i],
+    ${REMOVE_SELECTORS.join(",\n    ")} {
       display: none !important;
       pointer-events: none !important;
       visibility: hidden !important;
@@ -264,6 +263,10 @@ function queueCleanup() {
 }
 
 function runCleanup() {
+  if (!settings.enabled || !settings.cleanOverlays) {
+    return;
+  }
+
   removeNodes(REMOVE_SELECTORS);
 
   if (settings.hidePromos) {
@@ -316,14 +319,15 @@ function cleanXpromoContainer(container) {
 
   removeShadowBlockers(root);
 
-  const likelyPrompt = root.children?.[1];
-  if (likelyPrompt) {
-    likelyPrompt.remove();
+  for (const layer of root.querySelectorAll(".prompt, .bg-scrim, .overlay")) {
+    layer.remove();
   }
 }
 
 function removeShadowBlockers(root) {
   const blockers = root.querySelectorAll([
+    "[dialog-id^='configured-xpromo-'][dialog-id*='nsfw_blocking']",
+    "rpl-dialog[dialog-id*='nsfw_blocking']",
     "[id*='blocking']",
     "[id*='nsfw']",
     "[class*='blocking']",
